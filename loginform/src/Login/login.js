@@ -1,0 +1,205 @@
+import React, { useState, useRef, useEffect } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import "./login.css";
+
+// Animated Background Component
+function AnimatedBackground() {
+  return (
+    <div className="animated-background">
+      <div className="floating-shapes">
+        <div className="shape shape-1"></div>
+        <div className="shape shape-2"></div>
+        <div className="shape shape-3"></div>
+        <div className="shape shape-4"></div>
+        <div className="shape shape-5"></div>
+      </div>
+      <div className="gradient-overlay"></div>
+    </div>
+  );
+}
+
+function Login() {
+  const [formData, setFormData] = useState({
+    email: "",
+    password: ""
+  });
+  const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
+
+  const emailRef = useRef(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (emailRef.current) {
+      emailRef.current.focus();
+    }
+    // Trigger animations after component mounts
+    const timer = setTimeout(() => setIsVisible(true), 100);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  const validateForm = () => {
+    if (!formData.email.trim()) {
+      setMessage("Email is required");
+      setMessageType("error");
+      return false;
+    }
+    if (!formData.password) {
+      setMessage("Password is required");
+      setMessageType("error");
+      return false;
+    }
+    return true;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setMessage("");
+    setMessageType("");
+
+    if (!validateForm()) {
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      console.log("Sending login request to:", "http://localhost:5000/login");
+      console.log("Request payload:", {
+        email: formData.email.trim().toLowerCase(),
+        password: formData.password
+      });
+
+      const response = await fetch("http://localhost:5000/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          email: formData.email.trim().toLowerCase(),
+          password: formData.password
+        })
+      });
+
+      console.log("Response status:", response.status);
+      console.log("Response headers:", response.headers);
+
+      const data = await response.json();
+      console.log("Response data:", data);
+
+      if (response.ok) {
+        setMessage(data.message);
+        setMessageType("success");
+        localStorage.setItem("token", data.token);
+        localStorage.setItem("user", JSON.stringify(data.user));
+        
+        // Redirect to success page after 1.5 seconds
+        setTimeout(() => {
+          navigate("/success");
+        }, 1500);
+      } else {
+        setMessage(data.message || "Login failed");
+        setMessageType("error");
+      }
+    } catch (err) {
+      console.error("Login error details:", err);
+      setMessage("Server error. Please try again.");
+      setMessageType("error");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="login-container">
+      <AnimatedBackground />
+      
+      <div className={`login-content ${isVisible ? 'visible' : ''}`}>
+        <div className="login-card">
+          <div className="login-header">
+            <h1 className="login-title">
+              Welcome Back
+            </h1>
+            <p className="login-subtitle">
+              Sign in to continue your journey
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="login-form">
+            <div className="form-group">
+              <label htmlFor="email" className="form-label">
+                Email Address
+              </label>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                placeholder="Enter your email"
+                value={formData.email}
+                onChange={handleChange}
+                ref={emailRef}
+                disabled={isLoading}
+                required
+                className="form-input"
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="password" className="form-label">
+                Password
+              </label>
+              <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Enter your password"
+                value={formData.password}
+                onChange={handleChange}
+                disabled={isLoading}
+                required
+                className="form-input"
+              />
+            </div>
+
+            <button 
+              type="submit" 
+              className="login-button" 
+              disabled={isLoading}
+            >
+              <span className="button-text">
+                {isLoading ? "Signing In..." : "Sign In"}
+              </span>
+              {isLoading && (
+                <div className="loading-spinner"></div>
+              )}
+            </button>
+          </form>
+
+          {message && (
+            <div className={`message ${messageType}`}>
+              {message}
+            </div>
+          )}
+
+          <div className="login-footer">
+            <p>Don't have an account? 
+              <Link to="/signup" className="signup-link">Sign Up</Link>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default Login;
